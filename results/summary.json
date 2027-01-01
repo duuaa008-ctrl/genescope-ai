@@ -1,0 +1,36 @@
+{
+  "dataset": {
+    "accession": "GSE2034",
+    "title": "Breast cancer relapse free survival",
+    "summary": "This series represents 180 lymph-node negative relapse-free patients and 106 patients who developed a distant metastasis. Please see the GEO record for the original clinical parameters and study details. Keywords: other"
+  },
+  "preprocessing": {
+    "genes_in": 13238,
+    "samples": 286,
+    "missing_values": 0,
+    "log2_applied": true,
+    "quantile_normalized": true,
+    "genes_kept": 6619
+  },
+  "pca_variance_pc1_pc2": [
+    0.06963272857564713,
+    0.05077788437753267
+  ],
+  "best_k": 2,
+  "silhouette_by_k": {
+    "2": 0.20412429785466868,
+    "3": 0.1669162237743342,
+    "4": 0.17235787411054512,
+    "5": 0.16502887627663076,
+    "6": 0.16617251093012064,
+    "7": 0.15980879156204203,
+    "8": 0.145807430048434
+  },
+  "group_sizes": {
+    "0": 217,
+    "1": 69
+  },
+  "cluster_vs_group_ARI": -0.03549542285719905,
+  "significant_genes_fdr_0.05": 214,
+  "comparison": "1 vs 0"
+}
