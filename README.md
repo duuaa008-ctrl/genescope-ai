@@ -22,17 +22,17 @@ python -m genescope.pipeline --gse GSE2034 --list-columns
 python -m genescope.pipeline --gse GSE2034 --label-column "EXACT COLUMN NAME" --out results/gse2034
 ```
 
-The column-list command prints the actual fields and observed values from GEO sample characteristics. It does not silently assume that those fields include the separate clinical outcome table. The selected label column is recorded in `summary.json`; group sizes and analysis metrics are also recorded. You can alternatively provide an expression CSV (genes in rows, samples in columns) and a labels CSV.
+The column-list command prints the actual fields and observed values from GEO sample characteristics. It does not silently assume that those fields include a separate patient-level clinical outcome table. The selected label column is recorded in `summary.json`; group sizes and analysis metrics are also recorded. You can alternatively provide an expression CSV (genes in rows, samples in columns) and a labels CSV.
 
 Open [`notebooks/GeneScope_AI.ipynb`](notebooks/GeneScope_AI.ipynb) in Colab for a guided walkthrough.
 
 ## Included GSE2034 output snapshot
 
-The currently committed historical output used 286 samples and retained 6,619 of 13,238 genes after preprocessing. Its automatically selected groups were 217 and 69 samples, not the clinical relapse/metastasis grouping described by the GEO series summary. The old silhouette score was 0.204, adjusted Rand index was -0.035, and 214 genes were below FDR 0.05 for that old comparison.
+The currently committed historical output used 286 samples and retained 6,619 of 13,238 genes after preprocessing. Its automatically selected groups were 217 and 69 samples, not the 180 relapse-free and 106 distant-metastasis groups described in the GEO series summary. The old silhouette score was 0.204, adjusted Rand index was -0.035, and 214 genes were below FDR 0.05 for that old comparison.
 
-**These historical numbers are not a validated relapse/metastasis analysis.** They are retained only as a record of the previous exploratory run. Do not interpret its differential-expression table as an outcome analysis. A new clinical-label run must be generated from the correct patient-level clinical table, joined to expression samples by their GSM accession identifiers, before replacing this snapshot with new metrics.
+**These historical numbers are not a validated relapse/metastasis analysis.** They are retained only as a record of the previous exploratory run. Do not interpret its differential-expression table as an outcome analysis. A valid clinical-label analysis requires the correct patient-level clinical outcome table to be joined to expression samples by their GSM accession identifiers, with the source, outcome definition, missing follow-up handling, and final group sizes documented.
 
-GEO's series description reports 180 relapse-free and 106 patients who developed distant metastasis. The patient-level clinical table is also commonly reported as 179 without recorded relapse and 107 with relapse; verify the downloaded clinical file and document which source and definition were used. A missing relapse event means no recorded event during follow-up, not guaranteed permanent freedom from relapse. See the [NCBI GEO record](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE2034) and the [GSE2034 clinical data documentation](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?view=data&acc=GSE2034&id=40089&db=GeoDb_blob26).
+The GEO series summary reports 180 relapse-free and 106 patients who developed distant metastasis. The GEO sample-characteristics fields parsed by this project may not contain those clinical outcomes. If the clinical table is not present in the downloaded GEO sample metadata, obtain and document it separately before running the outcome comparison. See the [NCBI GEO record](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE2034).
 
 ![PCA of the historical GSE2034 run](results/figures/pca_plot.png)
 
