@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.env
+.ipynb_checkpoints/
+data/*.soft.gz
+results/demo/
+results/gse2034/
+.DS_Store
