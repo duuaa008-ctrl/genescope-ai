@@ -1,7 +1,9 @@
-"""End-to-end pipeline.  Examples:
+"""End-to-end expression analysis.
+
+Examples:
     python -m genescope.pipeline --synthetic
-    python -m genescope.pipeline --gse GSE2034
-    python -m genescope.pipeline --csv my_expression.csv --labels my_labels.csv
+    python -m genescope.pipeline --gse GSE2034 --list-columns
+    python -m genescope.pipeline --gse GSE2034 --label-column "relapse" --out results
 """
 from __future__ import annotations
 
@@ -12,7 +14,10 @@ import os
 import pandas as pd
 
 from . import analysis, plots, preprocess
-from .data import load_csv, load_geo, pick_label_column
+from .data import (
+    load_csv, load_geo, metadata_column_report, pick_label_column,
+    validate_label_column,
+)
 from .synthetic import make_synthetic
 
 
@@ -50,35 +55,55 @@ def run(expr, groups=None, outdir="results", n_heatmap_genes=50, info=None):
     plots.heatmap(z, groups, n_heatmap_genes, rank_genes, figdir)
     plots.summary_charts(explained, sil, de, figdir)
 
-    with open(os.path.join(outdir, "summary.json"), "w") as fh:
+    with open(os.path.join(outdir, "summary.json"), "w", encoding="utf-8") as fh:
         json.dump(summary, fh, indent=2, default=str)
     return summary, de
 
 
 def main():
     ap = argparse.ArgumentParser(description="GeneScope AI pipeline")
-    ap.add_argument("--gse"); ap.add_argument("--csv"); ap.add_argument("--labels")
-    ap.add_argument("--label-column"); ap.add_argument("--synthetic", action="store_true")
+    ap.add_argument("--gse")
+    ap.add_argument("--csv")
+    ap.add_argument("--labels")
+    ap.add_argument("--label-column")
+    ap.add_argument("--list-columns", action="store_true",
+                    help="download GEO data and list metadata fields/value counts, then exit")
+    ap.add_argument("--synthetic", action="store_true")
     ap.add_argument("--out", default="results")
     a = ap.parse_args()
 
     groups, info = None, None
     if a.synthetic:
-        expr, groups, _ = make_synthetic(); info = {"accession": "synthetic"}
+        expr, groups, _ = make_synthetic()
+        info = {"accession": "synthetic"}
     elif a.gse:
         expr, meta, info = load_geo(a.gse)
-        if a.label_column and a.label_column not in meta.columns:
-            ap.error(f"label column {a.label_column!r} was not found. Available columns: {list(meta.columns)}")
-        col = a.label_column or pick_label_column(meta)
-        print("Metadata columns:", list(meta.columns))
-        print("Using label column:", col)
-        groups = meta[col] if col else None
-        if col:
-            info = {**info, "label_column": col}
+        report = metadata_column_report(meta)
+        print("Metadata columns and observed values:")
+        print(json.dumps(report, indent=2))
+        if a.list_columns:
+            print("\nNote: GEO sample characteristics may not include the study's separate clinical outcome table.")
+            return
+        if a.label_column:
+            try:
+                groups = validate_label_column(meta, a.label_column)
+            except KeyError as exc:
+                ap.error(str(exc))
+            info = {**info, "label_column": a.label_column}
+        else:
+            col = pick_label_column(meta)
+            if col:
+                print(f"Suggested metadata column (verify its meaning): {col}")
+                groups = meta[col]
+                info = {**info, "label_column": str(col)}
+            else:
+                print("No suitable label column found; running unsupervised analysis only.")
     elif a.csv:
         expr = load_csv(a.csv)
         if a.labels:
             groups = pd.read_csv(a.labels, index_col=0).iloc[:, 0]
+            if a.label_column:
+                ap.error("--label-column is for GEO metadata; use --labels for CSV labels")
     else:
         ap.error("choose --gse, --csv or --synthetic")
 
