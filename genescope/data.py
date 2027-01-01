@@ -1,23 +1,24 @@
-"""Load gene-expression data from NCBI GEO (or a CSV) and detect sample groups."""
+"""Load gene-expression data from NCBI GEO (or a CSV) and inspect sample metadata."""
 from __future__ import annotations
 
 import re
 
-import numpy as np
 import pandas as pd
 
-LABEL_HINTS = ("disease", "status", "group", "condition", "tissue", "type", "cancer",
-               "tumor", "treatment", "phenotype", "response", "estrogen", "receptor",
-               "relapse", "metastasis", "subtype")
+LABEL_HINTS = (
+    "disease", "status", "group", "condition", "tissue", "type", "cancer",
+    "tumor", "treatment", "phenotype", "response", "estrogen", "receptor",
+    "relapse", "metastasis", "subtype",
+)
 
 
 def load_geo(accession: str, destdir: str = "data"):
-    """Download a GEO Series (e.g. 'GSE2034') and return (expression, metadata, info).
+    """Return expression (genes x samples), metadata (samples x fields), and GEO info.
 
-    expression: genes (or probes) x samples DataFrame
-    metadata:   samples x characteristics DataFrame
+    GEO characteristics are not guaranteed to include the study's full clinical
+    outcome table. Inspect metadata columns and confirm the source of any labels.
     """
-    import GEOparse  # imported lazily so the rest of the package works offline
+    import GEOparse
 
     gse = GEOparse.get_GEO(geo=accession, destdir=destdir, silent=True)
     expr = gse.pivot_samples("VALUE").astype(float)
@@ -32,7 +33,6 @@ def load_geo(accession: str, destdir: str = "data"):
         chars["title"] = " ".join(gsm.metadata.get("title", []))
         rows[name] = chars
     meta = pd.DataFrame(rows).T
-
     expr = probes_to_genes(expr, gse)
     info = {
         "accession": accession,
@@ -43,7 +43,7 @@ def load_geo(accession: str, destdir: str = "data"):
 
 
 def probes_to_genes(expr: pd.DataFrame, gse) -> pd.DataFrame:
-    """Best-effort conversion of probe IDs to gene symbols (keeps highest-mean probe per gene)."""
+    """Best-effort probe-to-symbol mapping; retain the highest-mean probe per gene."""
     for gpl in gse.gpls.values():
         table = gpl.table
         col = next((c for c in table.columns if re.search(r"gene.?symbol", str(c), re.I)), None)
@@ -59,21 +59,37 @@ def probes_to_genes(expr: pd.DataFrame, gse) -> pd.DataFrame:
     return expr
 
 
-def load_csv(path: str) -> pd.DataFrame:
-    """CSV with genes as rows, samples as columns, first column = gene names."""
-    return pd.read_csv(path, index_col=0)
+def metadata_column_report(meta: pd.DataFrame) -> dict:
+    """Describe available metadata fields and their observed value counts."""
+    report = {}
+    for column in meta.columns:
+        counts = meta[column].fillna("<missing>").astype(str).value_counts(dropna=False)
+        report[str(column)] = {str(k): int(v) for k, v in counts.items()}
+    return report
 
 
 def pick_label_column(meta: pd.DataFrame, min_per_group: int = 3):
-    """Pick the metadata column that most plausibly defines sample groups."""
+    """Suggest a plausible low-cardinality field; never treat this as clinical validation."""
     best, best_score = None, -1
     for col in meta.columns:
         if col == "title":
             continue
-        counts = meta[col].value_counts()
+        counts = meta[col].dropna().astype(str).value_counts()
         if not (2 <= len(counts) <= 6) or counts.min() < min_per_group:
             continue
-        score = 1 + sum(h in col for h in LABEL_HINTS)
+        score = 1 + sum(h in str(col).lower() for h in LABEL_HINTS)
         if score > best_score:
             best, best_score = col, score
     return best
+
+
+def validate_label_column(meta: pd.DataFrame, column: str) -> pd.Series:
+    """Return a selected metadata field, raising a useful error if it is absent."""
+    if column not in meta.columns:
+        raise KeyError(f"Unknown label column {column!r}. Available columns: {list(meta.columns)}")
+    return meta[column]
+
+
+def load_csv(path: str) -> pd.DataFrame:
+    """CSV with genes as rows, samples as columns, first column = gene names."""
+    return pd.read_csv(path, index_col=0)
